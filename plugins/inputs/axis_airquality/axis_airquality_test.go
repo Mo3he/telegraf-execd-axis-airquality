@@ -174,8 +174,13 @@ func TestEmitEvent(t *testing.T) {
 func TestStreamOnce(t *testing.T) {
 	upgrader := websocket.Upgrader{}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// Probe request (no Upgrade header) -> issue digest challenge.
+		// Like AXIS OS 13: a plain GET is 404, and only the websocket
+		// handshake gets the digest challenge.
 		if r.Header.Get("Upgrade") == "" {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		if !strings.HasPrefix(r.Header.Get("Authorization"), "Digest ") {
 			w.Header().Set("WWW-Authenticate",
 				`Digest realm="AXIS_TEST", nonce="abc123", algorithm=MD5, qop="auth"`)
 			w.WriteHeader(http.StatusUnauthorized)

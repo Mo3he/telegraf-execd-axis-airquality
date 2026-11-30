@@ -2,7 +2,9 @@ package axis_airquality
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/tls"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -238,6 +240,16 @@ func (a *AxisAirQuality) fetchChallenge(ctx context.Context, httpScheme string) 
 	if err != nil {
 		return nil, err
 	}
+	// AXIS OS 13 answers a plain GET to the websocket path with 404, so the
+	// probe must look like the websocket handshake to get the challenge.
+	key := make([]byte, 16)
+	if _, err := rand.Read(key); err != nil {
+		return nil, err
+	}
+	req.Header.Set("Connection", "Upgrade")
+	req.Header.Set("Upgrade", "websocket")
+	req.Header.Set("Sec-WebSocket-Version", "13")
+	req.Header.Set("Sec-WebSocket-Key", base64.StdEncoding.EncodeToString(key))
 	// Use a bare client (no digest transport) so we receive the raw 401.
 	client := &http.Client{
 		Timeout: time.Duration(a.Timeout),
